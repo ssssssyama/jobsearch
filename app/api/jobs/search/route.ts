@@ -4,7 +4,6 @@ export const maxDuration = 60
 import { z } from "zod"
 import { fetchBraveJobs } from "@/lib/sources/brave"
 import { filterAndRankJobs } from "@/lib/claude/filterAndRank"
-import { summarizeJob } from "@/lib/claude/summarize"
 import { cacheGet, cacheSet, makeCacheKey } from "@/lib/cache"
 import type { RankedJob, SearchResponse } from "@/lib/types"
 
@@ -72,14 +71,9 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(response)
     }
 
-    // 3. 全件を並列で要約
-    const t2 = Date.now()
-    const summaries = await Promise.all(ranked.map((job) => summarizeJob(job)))
-    console.log(`[timing] summarize ${ranked.length} jobs: ${Date.now() - t2}ms`)
-
-    const jobs: RankedJob[] = ranked.map((job, i) => ({
+    const jobs: RankedJob[] = ranked.map((job) => ({
       ...job,
-      summary: summaries[i],
+      summary: job.snippet,
       isRemoteConfirmed: true,
     }))
 

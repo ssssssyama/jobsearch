@@ -58,7 +58,6 @@ export async function fetchBraveJobs(
   const queries = [
     ...roleQueries,
     `完全リモートワーク ${desiredRoles[0] ?? ""} 転職`,
-    `フルリモート ${skills.slice(0, 2).join(" ")} 募集`,
   ]
 
   const allResults = await Promise.all(queries.map((q) => searchBrave(q)))
