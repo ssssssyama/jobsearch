@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from "next/server"
 
 export function middleware(req: NextRequest) {
+  // APIルートはBasic Auth不要（Server Componentからの内部リクエスト）
+  if (req.nextUrl.pathname.startsWith("/api/")) {
+    return NextResponse.next()
+  }
+
   const basicAuth = req.headers.get("authorization")
 
   if (basicAuth) {
@@ -24,5 +29,5 @@ export function middleware(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next|favicon.ico).*)"],
+  matcher: ["/((?!_next|favicon.ico|api/).*)"],
 }

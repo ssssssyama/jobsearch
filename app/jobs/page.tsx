@@ -7,7 +7,9 @@ interface Props {
 }
 
 async function searchJobs(profile: UserProfile): Promise<SearchResponse> {
-  const res = await fetch(`${process.env.NEXT_PUBLIC_BASE_URL ?? "http://localhost:3000"}/api/jobs/search`, {
+  const baseUrl = process.env.NEXT_PUBLIC_BASE_URL ??
+    (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "http://localhost:3000")
+  const res = await fetch(`${baseUrl}/api/jobs/search`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ profile }),
