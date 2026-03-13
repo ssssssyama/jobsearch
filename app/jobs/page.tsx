@@ -1,23 +1,45 @@
 import Link from "next/link"
 import JobList from "@/components/JobList"
-import type { UserProfile, SearchResponse } from "@/lib/types"
+import type { UserProfile, SearchResponse, RankedJob } from "@/lib/types"
+import { fetchBraveJobs } from "@/lib/sources/brave"
+import { filterAndRankJobs } from "@/lib/claude/filterAndRank"
+import { cacheGet, cacheSet, makeCacheKey } from "@/lib/cache"
+
+export const maxDuration = 60
 
 interface Props {
   searchParams: Promise<{ profile?: string }>
 }
 
 async function searchJobs(profile: UserProfile): Promise<SearchResponse> {
-  const baseUrl = process.env.NEXT_PUBLIC_BASE_URL ??
-    (process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : "http://localhost:3000")
-  const res = await fetch(`${baseUrl}/api/jobs/search`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ profile }),
-    cache: "no-store",
-  })
+  const cacheKey = makeCacheKey({ profile })
+  const cached = cacheGet<SearchResponse>(cacheKey)
+  if (cached) return cached
 
-  if (!res.ok) throw new Error("検索に失敗しました")
-  return res.json()
+  const rawJobs = await fetchBraveJobs(profile.skills, profile.desiredRoles)
+  const totalFound = rawJobs.length
+
+  if (rawJobs.length === 0) {
+    return { jobs: [], searchedAt: new Date().toISOString(), totalFound: 0, totalFiltered: 0 }
+  }
+
+  const ranked = await filterAndRankJobs(rawJobs, profile)
+  const totalFiltered = ranked.length
+
+  const jobs: RankedJob[] = ranked.map((job) => ({
+    ...job,
+    summary: job.snippet,
+    isRemoteConfirmed: true,
+  }))
+
+  const response: SearchResponse = {
+    jobs,
+    searchedAt: new Date().toISOString(),
+    totalFound,
+    totalFiltered,
+  }
+  cacheSet(cacheKey, response)
+  return response
 }
 
 export default async function JobsPage({ searchParams }: Props) {
